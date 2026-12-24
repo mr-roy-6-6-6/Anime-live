@@ -3,183 +3,200 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Anime Rainy Night</title>
+<title>Living Anime Night</title>
 
 <style>
-* { margin: 0; padding: 0; box-sizing: border-box; }
+* { margin:0; padding:0; box-sizing:border-box; }
 
-html, body {
-  width: 100%;
-  height: 100%;
-  overflow: hidden;
-  background: #101827;
+html,body {
+  width:100%;
+  height:100%;
+  overflow:hidden;
+  background:#101827;
 }
 
 .scene {
-  position: fixed;
-  inset: 0;
-  overflow: hidden;
-  background-image: url("background.png");
-  background-size: cover;
-  background-position: center;
-  animation: camera 35s ease-in-out infinite alternate;
+  position:fixed;
+  inset:0;
+  overflow:hidden;
+  background:url("background.png") center/cover no-repeat;
+  animation:camera 35s ease-in-out infinite alternate;
+  --mx:50%;
+  --my:50%;
+  --pointer-opacity:.2;
 }
 
 @keyframes camera {
-  from { transform: scale(1); }
-  to { transform: scale(1.055) translate(-0.5%, -0.4%); }
-}
-
-.scene::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: linear-gradient(
-    180deg,
-    rgba(15,25,45,.08),
-    transparent 55%,
-    rgba(10,20,40,.2)
-  );
-}
-
-canvas {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
+  from { transform:scale(1); }
+  to { transform:scale(1.045) translate(-.4%,-.3%); }
 }
 
 .fog {
-  position: absolute;
-  inset: -20%;
-  background:
-    radial-gradient(ellipse, rgba(160,190,220,.12), transparent 65%);
-  filter: blur(45px);
-  animation: fog 24s ease-in-out infinite alternate;
-  pointer-events: none;
+  position:absolute;
+  inset:-20%;
+  background:radial-gradient(
+    ellipse,rgba(160,190,220,.15),transparent 65%
+  );
+  filter:blur(45px);
+  animation:fog 24s ease-in-out infinite alternate;
+  -webkit-mask-image:radial-gradient(
+    circle 190px at var(--mx) var(--my),
+    transparent 0%,rgba(0,0,0,.3) 65%,black 100%
+  );
+  mask-image:radial-gradient(
+    circle 190px at var(--mx) var(--my),
+    transparent 0%,rgba(0,0,0,.3) 65%,black 100%
+  );
+  pointer-events:none;
 }
 
 @keyframes fog {
-  from { transform: translate(-5%, 2%) scale(1); opacity: .35; }
-  to { transform: translate(5%, -2%) scale(1.2); opacity: .8; }
+  from { transform:translate(-4%,2%) scale(1); }
+  to { transform:translate(5%,-2%) scale(1.2); }
 }
 
 .glow {
-  position: absolute;
-  inset: 0;
-  background: rgba(130,170,220,.035);
-  animation: moonlight 12s ease-in-out infinite alternate;
-  pointer-events: none;
+  position:absolute;
+  inset:0;
+  background:rgba(130,170,220,.035);
+  animation:moonlight 12s ease-in-out infinite alternate;
+  pointer-events:none;
 }
 
 @keyframes moonlight {
-  from { opacity: .25; }
-  to { opacity: .85; }
+  from { opacity:.25; }
+  to { opacity:.85; }
+}
+
+.cursor-light {
+  position:absolute;
+  inset:0;
+  background:radial-gradient(
+    circle 175px at var(--mx) var(--my),
+    rgba(180,210,255,.16),
+    transparent 75%
+  );
+  opacity:var(--pointer-opacity);
+  transition:opacity 1s ease;
+  pointer-events:none;
+}
+
+canvas {
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  pointer-events:none;
 }
 </style>
 </head>
 
 <body>
-<div class="scene">
+<div class="scene" id="scene">
   <div class="fog"></div>
   <div class="glow"></div>
+  <div class="cursor-light"></div>
   <canvas id="weather"></canvas>
 </div>
 
 <script>
+const scene = document.getElementById("scene");
 const canvas = document.getElementById("weather");
 const ctx = canvas.getContext("2d");
 
-let w, h, drops = [], petals = [];
-let wind = 0;
+let w,h,drops=[],petals=[];
+let wind=0;
+
+const pointer = {
+  x:0, y:0,
+  dx:0, dy:0,
+  last:0
+};
 
 function resize() {
-  const scale = Math.min(window.devicePixelRatio || 1, 1.5);
-  w = innerWidth;
-  h = innerHeight;
-  canvas.width = w * scale;
-  canvas.height = h * scale;
-  ctx.setTransform(scale, 0, 0, scale, 0, 0);
+  const scale=Math.min(devicePixelRatio||1,1.5);
+  w=innerWidth;
+  h=innerHeight;
 
-  drops = Array.from({length: Math.min(160, Math.floor(w*h/6500))},
-    () => makeDrop(true));
+  canvas.width=w*scale;
+  canvas.height=h*scale;
+  ctx.setTransform(scale,0,0,scale,0,0);
 
-  petals = Array.from({length: 18}, makePetal);
+  drops=Array.from(
+    {length:Math.min(150,Math.floor(w*h/7000))},
+    ()=>makeDrop(true)
+  );
+
+  petals=Array.from({length:18},makePetal);
+
+  if(!pointer.last) {
+    pointer.x=w/2;
+    pointer.y=h/2;
+  }
 }
 
-function makeDrop(initial = false) {
+function makeDrop(initial=false) {
   return {
-    x: Math.random()*w,
-    y: initial ? Math.random()*h : -20,
-    speed: 5 + Math.random()*6,
-    length: 10 + Math.random()*17,
-    alpha: .15 + Math.random()*.35
+    x:Math.random()*w,
+    y:initial?Math.random()*h:-20,
+    speed:5+Math.random()*6,
+    length:10+Math.random()*17,
+    alpha:.15+Math.random()*.35
   };
 }
 
 function makePetal() {
   return {
-    x: Math.random()*w,
-    y: Math.random()*h,
-    size: 3 + Math.random()*5,
-    speed: .5 + Math.random()*1.1,
-    angle: Math.random()*6.28,
-    rotation: (Math.random()-.5)*.025,
-    drift: Math.random()*1.2
+    x:Math.random()*w,
+    y:Math.random()*h,
+    size:3+Math.random()*5,
+    speed:.5+Math.random()*1.1,
+    angle:Math.random()*6.28,
+    rotation:(Math.random()-.5)*.025,
+    drift:Math.random()*1.2,
+    vx:0
   };
 }
 
-function animate() {
-  ctx.clearRect(0, 0, w, h);
+// Real-time cursor tracking
+window.addEventListener("mousemove",e=>{
+  const nx=e.clientX;
+  const ny=e.clientY;
 
-  wind += (Math.random()-.5)*.008;
-  wind = Math.max(-.8, Math.min(.8, wind));
+  pointer.dx=Math.max(-18,Math.min(18,nx-pointer.x));
+  pointer.dy=Math.max(-18,Math.min(18,ny-pointer.y));
+
+  pointer.x=nx;
+  pointer.y=ny;
+  pointer.last=performance.now();
+
+  scene.style.setProperty("--mx",(nx/w*100)+"%");
+  scene.style.setProperty("--my",(ny/h*100)+"%");
+  scene.style.setProperty("--pointer-opacity","1");
+});
+
+window.addEventListener("mouseleave",()=>{
+  pointer.dx=0;
+  pointer.dy=0;
+  scene.style.setProperty("--pointer-opacity",".2");
+});
+
+function animate() {
+  ctx.clearRect(0,0,w,h);
+
+  const now=performance.now();
+  const active=now-pointer.last<900;
+
+  // Cursor creates a gentle directional wind
+  const cursorWind=active?pointer.dx*.0009:0;
+  wind=wind*.97+cursorWind;
+
+  scene.style.setProperty(
+    "--pointer-opacity",active?"1":".2"
+  );
 
   // Rain
-  ctx.lineWidth = 1;
+  ctx.lineWidth=1;
 
-  for (const d of drops) {
-    ctx.strokeStyle = `rgba(190,215,240,${d.alpha})`;
-    ctx.beginPath();
-    ctx.moveTo(d.x, d.y);
-    ctx.lineTo(d.x + wind*3, d.y + d.length);
-    ctx.stroke();
-
-    d.x += wind*2;
-    d.y += d.speed;
-
-    if (d.y > h) Object.assign(d, makeDrop());
-  }
-
-  // Cherry blossom petals
-  for (const p of petals) {
-    p.x += Math.sin(p.angle)*p.drift + wind*1.5;
-    p.y += p.speed;
-    p.angle += p.rotation;
-
-    ctx.save();
-    ctx.translate(p.x, p.y);
-    ctx.rotate(p.angle);
-    ctx.fillStyle = "rgba(255,190,215,.8)";
-    ctx.beginPath();
-    ctx.ellipse(0, 0, p.size, p.size*.55, 0, 0, Math.PI*2);
-    ctx.fill();
-    ctx.restore();
-
-    if (p.y > h+20 || p.x < -30 || p.x > w+30) {
-      Object.assign(p, makePetal());
-      p.y = -15;
-    }
-  }
-
-  requestAnimationFrame(animate);
-}
-
-window.addEventListener("resize", resize);
-resize();
-animate();
-</script>
-</body>
-</html>
+  for(const d of drops) {
+    ctx.strokeStyle=`rg
