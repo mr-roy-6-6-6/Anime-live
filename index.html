@@ -1,36 +1,185 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Rainy Anime Night</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Anime Rainy Night</title>
+
 <style>
-*{box-sizing:border-box}
-html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#050918}
-.scene{position:fixed;inset:0;background:url("background.png") center center/cover no-repeat;transform:scale(1.025);animation:drift 32s ease-in-out infinite alternate}
-.scene:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(4,9,25,.10),transparent 45%,rgba(2,6,18,.2));pointer-events:none}
-@keyframes drift{from{transform:scale(1.025) translate3d(-.25%,0,0)}to{transform:scale(1.07) translate3d(.25%,-.35%,0)}}
-.rain{position:fixed;inset:-20%;pointer-events:none;opacity:.36;background-image:repeating-linear-gradient(102deg,transparent 0 34px,rgba(185,218,255,.48) 35px,transparent 36px 72px);background-size:100px 180px;animation:rainfall .65s linear infinite}
-@keyframes rainfall{from{background-position:0 0}to{background-position:-20px 180px}}
-.glow{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 69% 23%,rgba(156,190,255,.10),transparent 27%),radial-gradient(ellipse at 94% 55%,rgba(255,155,77,.10),transparent 22%);animation:breathe 6s ease-in-out infinite alternate}
-@keyframes breathe{from{opacity:.55}to{opacity:1}}
-.petals{position:fixed;inset:0;overflow:hidden;pointer-events:none}
-.petal{position:absolute;top:-8%;width:10px;height:6px;border-radius:80% 10% 80% 10%;background:#f5a8d7;box-shadow:0 0 8px #f5a8d7;opacity:.8;animation:fall linear infinite}
-.petal:nth-child(1){left:8%;animation-duration:13s;animation-delay:-8s}
-.petal:nth-child(2){left:19%;animation-duration:17s;animation-delay:-3s}
-.petal:nth-child(3){left:33%;animation-duration:14s;animation-delay:-11s}
-.petal:nth-child(4){left:47%;animation-duration:19s;animation-delay:-5s}
-.petal:nth-child(5){left:61%;animation-duration:15s;animation-delay:-9s}
-.petal:nth-child(6){left:76%;animation-duration:18s;animation-delay:-2s}
-.petal:nth-child(7){left:89%;animation-duration:16s;animation-delay:-12s}
-@keyframes fall{0%{transform:translate3d(0,-5vh,0) rotate(0)}50%{transform:translate3d(65px,52vh,0) rotate(240deg)}100%{transform:translate3d(-35px,110vh,0) rotate(520deg)}}
-@media(prefers-reduced-motion:reduce){.scene,.rain,.glow,.petal{animation:none}}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+html, body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #101827;
+}
+
+.scene {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background-image: url("background.png");
+  background-size: cover;
+  background-position: center;
+  animation: camera 35s ease-in-out infinite alternate;
+}
+
+@keyframes camera {
+  from { transform: scale(1); }
+  to { transform: scale(1.055) translate(-0.5%, -0.4%); }
+}
+
+.scene::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    rgba(15,25,45,.08),
+    transparent 55%,
+    rgba(10,20,40,.2)
+  );
+}
+
+canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.fog {
+  position: absolute;
+  inset: -20%;
+  background:
+    radial-gradient(ellipse, rgba(160,190,220,.12), transparent 65%);
+  filter: blur(45px);
+  animation: fog 24s ease-in-out infinite alternate;
+  pointer-events: none;
+}
+
+@keyframes fog {
+  from { transform: translate(-5%, 2%) scale(1); opacity: .35; }
+  to { transform: translate(5%, -2%) scale(1.2); opacity: .8; }
+}
+
+.glow {
+  position: absolute;
+  inset: 0;
+  background: rgba(130,170,220,.035);
+  animation: moonlight 12s ease-in-out infinite alternate;
+  pointer-events: none;
+}
+
+@keyframes moonlight {
+  from { opacity: .25; }
+  to { opacity: .85; }
+}
 </style>
 </head>
+
 <body>
-<div class="scene"></div><div class="glow"></div><div class="rain"></div>
-<div class="petals">
- <i class="petal"></i><i class="petal"></i><i class="petal"></i><i class="petal"></i>
- <i class="petal"></i><i class="petal"></i><i class="petal"></i>
+<div class="scene">
+  <div class="fog"></div>
+  <div class="glow"></div>
+  <canvas id="weather"></canvas>
 </div>
-</body></html>
+
+<script>
+const canvas = document.getElementById("weather");
+const ctx = canvas.getContext("2d");
+
+let w, h, drops = [], petals = [];
+let wind = 0;
+
+function resize() {
+  const scale = Math.min(window.devicePixelRatio || 1, 1.5);
+  w = innerWidth;
+  h = innerHeight;
+  canvas.width = w * scale;
+  canvas.height = h * scale;
+  ctx.setTransform(scale, 0, 0, scale, 0, 0);
+
+  drops = Array.from({length: Math.min(160, Math.floor(w*h/6500))},
+    () => makeDrop(true));
+
+  petals = Array.from({length: 18}, makePetal);
+}
+
+function makeDrop(initial = false) {
+  return {
+    x: Math.random()*w,
+    y: initial ? Math.random()*h : -20,
+    speed: 5 + Math.random()*6,
+    length: 10 + Math.random()*17,
+    alpha: .15 + Math.random()*.35
+  };
+}
+
+function makePetal() {
+  return {
+    x: Math.random()*w,
+    y: Math.random()*h,
+    size: 3 + Math.random()*5,
+    speed: .5 + Math.random()*1.1,
+    angle: Math.random()*6.28,
+    rotation: (Math.random()-.5)*.025,
+    drift: Math.random()*1.2
+  };
+}
+
+function animate() {
+  ctx.clearRect(0, 0, w, h);
+
+  wind += (Math.random()-.5)*.008;
+  wind = Math.max(-.8, Math.min(.8, wind));
+
+  // Rain
+  ctx.lineWidth = 1;
+
+  for (const d of drops) {
+    ctx.strokeStyle = `rgba(190,215,240,${d.alpha})`;
+    ctx.beginPath();
+    ctx.moveTo(d.x, d.y);
+    ctx.lineTo(d.x + wind*3, d.y + d.length);
+    ctx.stroke();
+
+    d.x += wind*2;
+    d.y += d.speed;
+
+    if (d.y > h) Object.assign(d, makeDrop());
+  }
+
+  // Cherry blossom petals
+  for (const p of petals) {
+    p.x += Math.sin(p.angle)*p.drift + wind*1.5;
+    p.y += p.speed;
+    p.angle += p.rotation;
+
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    ctx.rotate(p.angle);
+    ctx.fillStyle = "rgba(255,190,215,.8)";
+    ctx.beginPath();
+    ctx.ellipse(0, 0, p.size, p.size*.55, 0, 0, Math.PI*2);
+    ctx.fill();
+    ctx.restore();
+
+    if (p.y > h+20 || p.x < -30 || p.x > w+30) {
+      Object.assign(p, makePetal());
+      p.y = -15;
+    }
+  }
+
+  requestAnimationFrame(animate);
+}
+
+window.addEventListener("resize", resize);
+resize();
+animate();
+</script>
+</body>
+</html>
